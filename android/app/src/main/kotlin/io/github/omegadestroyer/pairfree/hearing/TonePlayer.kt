@@ -52,16 +52,7 @@ class TonePlayer(context: Context) {
     fun playOnSide(hz: Float, levelDb: Float, seconds: Int, side: Int, loop: Boolean, onEnd: () -> Unit = {}) {
         stop()
         val frames = RATE * seconds
-        val amplitude = 10.0.pow(levelDb / 20.0)
-        val fade = min(FADE_FRAMES, frames / 2)
-        val samples = FloatArray(frames * 2)
-        for (i in 0 until frames) {
-            // A short fade at each end keeps the start and stop from clicking.
-            val edge = min(1.0, min(i, frames - 1 - i).toDouble() / fade)
-            val v = (amplitude * edge * sin(2 * PI * hz * i / RATE)).toFloat()
-            samples[2 * i] = if (side == RIGHT) 0f else v
-            samples[2 * i + 1] = if (side == LEFT) 0f else v
-        }
+        val samples = sineSamples(hz, levelDb, seconds, side)
         val t = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
@@ -206,11 +197,27 @@ class TonePlayer(context: Context) {
         const val BOTH = 0
         const val LEFT = 1
         const val RIGHT = 2
-        private const val RATE = 48000
+        internal const val RATE = 48000
 
         /** The rate of the warble tones the hearing test of JBL's PersoniFi plays. */
         const val WARBLE_RATE = 48000
         private const val FADE_FRAMES = 480
+
+        /** The same ramped, peak-dBFS sine for the vendor tests and the guarded Personal Sound player. */
+        internal fun sineSamples(hz: Float, levelDb: Float, seconds: Int, side: Int, leadingFrames: Int = 0, trailingFrames: Int = 0): FloatArray {
+            val frames = RATE * seconds
+            val amplitude = 10.0.pow(levelDb / 20.0)
+            val fade = min(FADE_FRAMES, frames / 2)
+            val samples = FloatArray((leadingFrames + frames + trailingFrames) * 2)
+            for (i in 0 until frames) {
+                val edge = min(1.0, min(i, frames - 1 - i).toDouble() / fade)
+                val v = (amplitude * edge * sin(2 * PI * hz * i / RATE)).toFloat()
+                val at = 2 * (leadingFrames + i)
+                samples[at] = if (side == RIGHT) 0f else v
+                samples[at + 1] = if (side == LEFT) 0f else v
+            }
+            return samples
+        }
 
         /** [AudioDeviceInfo.TYPE_BLE_HEADSET], named from Android 12. */
         private const val BLE_HEADSET = 26

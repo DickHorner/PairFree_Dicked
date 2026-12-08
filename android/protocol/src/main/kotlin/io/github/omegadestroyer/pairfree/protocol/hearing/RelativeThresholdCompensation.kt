@@ -2,7 +2,6 @@ package io.github.omegadestroyer.pairfree.protocol.hearing
 
 import kotlin.math.ln
 
-
 // HeadMatch NORMAL_RELATIVE_SHAPE_DB, commit a4a9efc6aced80a8337a5606ddcc0d3c8a6b1c7e.
 // Derived there from ISO 389-8/HDA 200, not a universal IEM reference or an independently verified ISO table.
 private val referenceDb = mapOf(250 to 12.5, 500 to 5.5, 1000 to 0.0, 2000 to -1.0, 3000 to -3.0, 4000 to 4.0, 6000 to 11.5, 8000 to 12.0)

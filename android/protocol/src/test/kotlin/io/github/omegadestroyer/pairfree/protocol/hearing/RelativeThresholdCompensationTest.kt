@@ -1,7 +1,6 @@
 package io.github.omegadestroyer.pairfree.protocol.hearing
 
 import kotlin.math.ln
-
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

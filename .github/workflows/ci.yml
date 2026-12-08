@@ -43,7 +43,7 @@ jobs:
           python-version: "3.13"
       - name: Check each research package the pull request touches
         run: |
-          brands=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" | sed -n 's#^data/\([^/]*\)/research/.*##p;s#^docs/\([^/]*\)/FINDINGS.md##p' | sort -u)
+          brands=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" | sed -n 's#^data/\([^/]*\)/research/.*#\1#p;s#^docs/\([^/]*\)/FINDINGS.md#\1#p' | sort -u)
           status=0
           for brand in $brands; do
             echo "::group::$brand"

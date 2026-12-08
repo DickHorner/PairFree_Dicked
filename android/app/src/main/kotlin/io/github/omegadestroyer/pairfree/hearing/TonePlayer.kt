@@ -209,7 +209,7 @@ class TonePlayer(context: Context) {
             val amplitude = 10.0.pow(levelDb / 20.0)
             val fade = min(FADE_FRAMES, frames / 2)
             val samples = FloatArray((leadingFrames + frames + trailingFrames) * 2)
-            for (i in 0 until frames) {
+            for (i in 1 until frames - 1) {
                 val edge = min(1.0, min(i, frames - 1 - i).toDouble() / fade)
                 val v = (amplitude * edge * sin(2 * PI * hz * i / RATE)).toFloat()
                 val at = 2 * (leadingFrames + i)

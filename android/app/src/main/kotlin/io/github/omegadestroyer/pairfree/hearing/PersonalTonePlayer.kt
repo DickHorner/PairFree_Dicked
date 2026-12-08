@@ -134,6 +134,7 @@ internal class PersonalTonePlayer(
                 main,
             )
             if (!checkSession()) return false
+            if (otherPlayback()) return abort(Failure.BUSY)
             startedAt = SystemClock.elapsedRealtime()
             next.play()
             true

@@ -19,8 +19,7 @@ public class PersonalThresholdStaircase(private val minDbfs: Int, private val ma
 
     init {
         // A digital grid, not a claim about acoustic safety. Both limits must be on the 5 dB grid.
-        require(minDbfs in -120..-20 && maxDbfs in (minDbfs + 15)..-5)
-        require(minDbfs % 5 == 0 && maxDbfs % 5 == 0)
+        require(isValidWindow(minDbfs, maxDbfs))
     }
 
     public var current: Trial? = Trial(1, minDbfs)
@@ -70,5 +69,9 @@ public class PersonalThresholdStaircase(private val minDbfs: Int, private val ma
 
     public companion object {
         public const val MAX_TRIALS: Int = 64
+
+        /** Structural digital limits only; a device's acoustic limits must be checked separately. */
+        public fun isValidWindow(minDbfs: Int, maxDbfs: Int): Boolean =
+            minDbfs in -120..-20 && maxDbfs in (minDbfs + 15)..-5 && minDbfs % 5 == 0 && maxDbfs % 5 == 0
     }
 }

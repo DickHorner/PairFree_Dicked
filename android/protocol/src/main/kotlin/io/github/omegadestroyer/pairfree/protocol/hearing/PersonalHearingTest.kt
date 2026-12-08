@@ -35,7 +35,7 @@ public data class PersonalHearingPoint(val readings: List<ThresholdResult>) {
  * Repeat the anchor and repeat only uncertain points or points that would receive RTC boost. A heard silent trial
  * invalidates the session. The caller must enforce the checked device window, routing, tone duration and lifecycle.
  */
-public class PersonalHearingTest(private val minDbfs: Int, private val maxDbfs: Int, private val random: Random = Random.Default) {
+public class PersonalHearingTest(public val minDbfs: Int, public val maxDbfs: Int, private val random: Random = Random.Default) {
     public enum class State { RUNNING, COMPLETE, PREFLIGHT_FAILED, UNRELIABLE, CANCELLED }
 
     /** Null level means a silent trial, not a tone at the lower limit. */
@@ -133,5 +133,6 @@ public class PersonalHearingTest(private val minDbfs: Int, private val maxDbfs: 
         private val ORDER = listOf(1000, 2000, 3000, 4000, 6000, 8000, 1000, 500, 250, 125)
         public val FREQUENCIES: List<Int> = ORDER.distinct()
         public const val SECONDS: Int = 1
+        public const val VERSION: Int = 1
     }
 }

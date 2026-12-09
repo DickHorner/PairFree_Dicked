@@ -1,14 +1,40 @@
 package io.github.omegadestroyer.pairfree
 
 import io.github.omegadestroyer.pairfree.hearing.PersonalRouteCheck
+import io.github.omegadestroyer.pairfree.hearing.PersonalToneResponse
 import io.github.omegadestroyer.pairfree.hearing.TonePlayer
 import io.github.omegadestroyer.pairfree.hearing.personalRouteCheck
 import kotlin.math.abs
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PersonalTonePlayerTest {
+    @Test
+    fun aResponseIsLatchedOnceUntilTheToneFinishes() {
+        val response = PersonalToneResponse()
+        assertFalse(response.accept())
+        assertFalse(response.readyToFinish)
+        assertTrue(response.open())
+        assertFalse(response.open())
+        assertTrue(response.listening)
+        assertTrue(response.accept())
+        assertTrue(response.heard)
+        assertTrue(response.readyToFinish)
+        assertFalse(response.listening)
+        assertFalse(response.accept())
+        assertFalse(response.open())
+
+        response.reset()
+        assertFalse(response.heard)
+        assertFalse(response.readyToFinish)
+        assertFalse(response.accept())
+        assertTrue(response.open())
+        assertTrue(response.readyToFinish)
+        assertFalse(response.heard)
+    }
+
     @Test
     fun onlyExactSingleRouteIsAccepted() {
         assertEquals(PersonalRouteCheck.READY, personalRouteCheck(7, listOf(7), false, true))

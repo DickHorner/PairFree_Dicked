@@ -16,6 +16,34 @@ import io.github.omegadestroyer.pairfree.protocol.hearing.PersonalHearingTest
 
 internal enum class PersonalRouteCheck { WAIT, READY, REJECT }
 
+/** Record one response without shortening the fixed-length tone or accepting a response during the lead-in. */
+internal class PersonalToneResponse {
+    var listening = false
+        private set
+    var heard = false
+        private set
+
+    val readyToFinish: Boolean get() = listening || heard
+
+    fun open(): Boolean {
+        if (readyToFinish) return false
+        listening = true
+        return true
+    }
+
+    fun accept(): Boolean {
+        if (!listening) return false
+        listening = false
+        heard = true
+        return true
+    }
+
+    fun reset() {
+        listening = false
+        heard = false
+    }
+}
+
 /** Unknown routing is tolerated only during the muted lead-in; a wrong or additional route is never accepted. */
 internal fun personalRouteCheck(expectedId: Int, routedIds: List<Int>, verified: Boolean, withinLead: Boolean): PersonalRouteCheck = when {
     routedIds.size == 1 && routedIds.single() == expectedId && (verified || withinLead) -> PersonalRouteCheck.READY
@@ -61,8 +89,15 @@ internal class PersonalTonePlayer(
     private var startedAt = 0L
     private var lastStopAt = 0L
 
-    var listening: Boolean = false
-        private set
+    private val response = PersonalToneResponse()
+    val listening: Boolean get() = response.listening
+
+    private var pending: PersonalHearingTest.Trial? = null
+    private val beginTone = Runnable {
+        val trial = pending ?: return@Runnable
+        pending = null
+        playNow(trial)
+    }
 
     private val routing = AudioRouting.OnRoutingChangedListener { source ->
         if (source === track && active) inspectTone()
@@ -96,9 +131,18 @@ internal class PersonalTonePlayer(
         }
     }
 
-    /** The caller observes the trial's pause; no overlapping or stale trial can be started. */
+    /** Queue one current trial with its randomized quiet pause; close cancels even a queued tone. */
     fun play(trial: PersonalHearingTest.Trial): Boolean {
-        if (!active || track != null || trial !== test.current) return false
+        if (!active || track != null || pending != null || trial !== test.current) return false
+        if (!checkSession()) return false
+        pending = trial
+        if (!main.postDelayed(beginTone, trial.pauseMillis.toLong())) return abort(Failure.PLAYBACK)
+        return true
+    }
+
+    private fun playNow(trial: PersonalHearingTest.Trial): Boolean {
+        if (!active) return false
+        if (track != null || trial !== test.current) return abort(Failure.PLAYBACK)
         if (!checkSession()) return false
         return try {
             if (otherPlayback()) return abort(Failure.BUSY)
@@ -127,7 +171,7 @@ internal class PersonalTonePlayer(
             next.setPlaybackPositionUpdateListener(
                 object : AudioTrack.OnPlaybackPositionUpdateListener {
                     override fun onMarkerReached(source: AudioTrack) {
-                        if (source === track) answer(trial, false)
+                        if (source === track) answer(trial, response.heard)
                     }
                     override fun onPeriodicNotification(source: AudioTrack) = Unit
                 },
@@ -143,10 +187,19 @@ internal class PersonalTonePlayer(
         }
     }
 
-    /** The UI enables the heard button only after the lead-in; late or duplicate callbacks are ignored. */
+    /** Latch the response once, leaving the tone duration and quiet tail unchanged. */
     fun heard(trial: PersonalHearingTest.Trial): Boolean {
-        if (!listening || trial !== playing) return false
-        return answer(trial, true)
+        if (!listening || trial !== playing || trial !== test.current) return false
+        if (!checkSession()) return false
+        return try {
+            val t = track ?: return false
+            if (!verified || route(t, withinLead = false) != PersonalRouteCheck.READY) return abort(Failure.ROUTE)
+            if (!response.accept()) return false
+            onChanged()
+            true
+        } catch (_: RuntimeException) {
+            abort(Failure.PLAYBACK)
+        }
     }
 
     private fun answer(trial: PersonalHearingTest.Trial, heard: Boolean): Boolean {
@@ -154,7 +207,7 @@ internal class PersonalTonePlayer(
         if (!checkSession()) return false
         return try {
             val t = track ?: return false
-            if (!verified || !listening || route(t, withinLead = false) != PersonalRouteCheck.READY) return abort(Failure.ROUTE)
+            if (!verified || !response.readyToFinish || route(t, withinLead = false) != PersonalRouteCheck.READY) return abort(Failure.ROUTE)
             releaseTone()
             test.answer(trial, heard)
             if (test.state != PersonalHearingTest.State.RUNNING) close()
@@ -220,10 +273,7 @@ internal class PersonalTonePlayer(
                     verified = true
                 }
             }
-            if (!listening && position >= LEAD_FRAMES) {
-                listening = true
-                onChanged()
-            }
+            if (position >= LEAD_FRAMES && response.open()) onChanged()
         } catch (_: RuntimeException) {
             abort(Failure.PLAYBACK)
         }
@@ -233,7 +283,7 @@ internal class PersonalTonePlayer(
         val t = track
         track = null
         playing = null
-        listening = false
+        response.reset()
         verified = false
         if (t != null) {
             runCatching { t.setVolume(0f) }
@@ -247,6 +297,8 @@ internal class PersonalTonePlayer(
     fun close() {
         active = false
         main.removeCallbacks(poll)
+        main.removeCallbacks(beginTone)
+        pending = null
         releaseTone()
         if (holdsFocus) runCatching { audio.abandonAudioFocusRequest(focus) }
         holdsFocus = false
